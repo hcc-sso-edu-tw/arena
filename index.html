@@ -3456,6 +3456,57 @@ function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){if(n
  
  if(TOUCH){const on=game.state=="play"&&!ui.firstChild;document.body.classList.toggle("playing",on);document.documentElement.classList.toggle("playing",on);const me=game.chars[net.role=="guest"?net.me:0];pads.querySelector('[data-a="7"]').classList.toggle("ready",!!me&&me.energy>=100)}
  requestAnimationFrame(loop)}
+/* ── 擴充：場地事件／被動／魔王與強化／每日挑戰與成就 ── */
+const PK="pixelArenaPlus";let PD={atk:0,spd:0,vamp:0,ach:[],daily:""};try{Object.assign(PD,JSON.parse(localStorage.getItem(PK)))}catch(e){}
+const psave=()=>{try{localStorage.setItem(PK,JSON.stringify(PD))}catch(e){}},say=(s,x=480,y=130,l=90)=>fx.txt.push({x,y,s,l});
+const PAS={armor:["堅甲","受到傷害 -15%"],rage:["狂怒","血量低於 40% 時傷害 +30%"],vamp:["吸血","造成傷害回復 15%"],steal:["奪能","命中偷取能量"],thorns:["反甲","反彈 15% 傷害"],charge:["蓄能","能量累積較快"],first:["先制","打滿血目標傷害 +20%"],air:["空襲","空中攻擊傷害 +20%"],finish:["處決","打殘血目標傷害 +30%"]};
+const PID="armor charge finish armor first rage air steal charge air first charge rage first thorns vamp armor first air armor steal rage thorns vamp steal".split(" ");
+PID.forEach((k,i)=>INTRO[i]+=`【被動・${PAS[k][0]}：${PAS[k][1]}】`);
+const ACH={combo:["連打高手","打出 5 連擊"],ult:["一招定勝負","大招命中"],story:["初次過關","贏得任一關卡"],boss:["弒王者","擊敗大魔王"],daily:["今日勇者","完成每日挑戰"],full:["滿級強化","任一強化升到 5 級"]};
+const got=k=>{if(PD.ach.includes(k))return;PD.ach.push(k);psave();say("🏆 "+ACH[k][0],480,80+PD.ach.length%4*28,120);sfx.play(880,.3,"triangle",1.5)};
+const hit0=combat.hit.bind(combat);
+combat.hit=(a,t,d,...r)=>{const p=PID[a.id],me=game.lv!=null&&game.lv<TOTAL&&a===game.chars[0],max=c=>c._maxHp||c.s.hp;
+ if(p=="rage"&&a.hp<max(a)*.4)d*=1.3;if(p=="first"&&t.hp>=max(t))d*=1.2;if(p=="air"&&!a.ground)d*=1.2;if(p=="finish"&&t.hp<max(t)*.3)d*=1.3;if(PID[t.id]=="armor")d*=.85;if(me)d*=1+.08*PD.atk;
+ const h=t.hp,ok=hit0(a,t,d,...r);if(!ok)return ok;const done=Math.max(0,h-Math.max(0,t.hp));
+ const heal=(p=="vamp"?.15:0)+(me?.04*PD.vamp:0);if(heal)a.hp=Math.min(max(a),a.hp+done*heal);
+ if(p=="steal"){const n=Math.min(4,t.energy);t.energy-=n;a.energy=Math.min(100,a.energy+n)}if(p=="charge")a.energy=Math.min(100,a.energy+done*.5);
+ if(PID[t.id]=="thorns"&&a.hp>1)a.hp=Math.max(1,a.hp-done*.15);
+ if(a===game.chars[0]&&a.ctl!="CPU"){if(a.chain>=5)got("combo");if(a.move=="ult")got("ult")}return ok};
+const hurt=(c,n)=>{c.inv=50;c.hp-=n;c.pct+=n;c.vy=-10;c.stun=14;c.move=null;c.show=40;say("-"+n,c.x,c.y-80,30);if(c.hp<=0)game.ko(c)};
+const live=()=>game.chars.filter(c=>!c.dead&&c.lives>0),mark=(x,y,r,col)=>{fx.ring.push({x,y,r,l:20,col});fx.burst(x,y,col,10)};
+const blast=(x,y,r,n,col,team)=>{mark(x,y,r,col);fx.shake=14*(game.cfg.shake||1);sfx.play(80,.4,"sawtooth",3);for(const c of live())if(c.team!==team&&c.inv<=0&&Math.hypot(c.x-x,c.y-36-y)<r)hurt(c,n)};
+let ev=null,boss=null;
+const haz0=game.hazard.bind(game),start0=game.start.bind(game);
+game.start=()=>{start0();ev=null;boss=null;if(game.lv==null||game.lv>=TOTAL)return;const me=game.chars[0];me.s={...me.s,spd:me.s.spd*(1+.05*PD.spd)};
+ if(game.lv%10==9){boss=game.chars.find(c=>c.team==1);boss._maxHp=boss.hp=boss.hp*1.5;boss.label="大魔王"}};
+game.hazard=()=>{haz0();if(game.cfg.mode=="train")return;const k=game.clock;
+ if(k%1200==600){const type=["meteor","wind","lava"][Math.random()*3|0];ev={type,t:0,dir:Math.random()<.5?-1:1,xs:[0,1,2,3,4].map(()=>80+Math.random()*800)};say({meteor:"⚠ 隕石雨！",wind:"⚠ 強風！"+(ev.dir>0?"→":"←"),lava:"⚠ 熔岩上升！快跳上浮台"}[type])}
+ if(ev){const t=++ev.t;
+  if(ev.type=="meteor")ev.xs.forEach((x,i)=>{const at=90+i*30;if(t<at&&t%20==0)mark(x,430,30,"#ff4040");if(t==at)blast(x,420,75,12,"#ff9a3c")});
+  if(ev.type=="wind"&&t>60){for(const c of live())c.x=Math.max(20,Math.min(940,c.x+ev.dir*1.8));if(t%4==0)fx.burst(Math.random()*960,Math.random()*450,"#dff6ff",2)}
+  if(ev.type=="lava"&&t>30){if(t%5==0)fx.burst(Math.random()*960,t<150?470:440,"#ff6a2c",t<150?3:8);if(t>150)for(const c of live())if(c.y>=420&&c.inv<=0)hurt(c,10)}
+  if(t>330)ev=null}
+ if(boss&&!boss.dead&&boss.lives>0){const t=k%480,n=(k/480|0)%2;
+  if(t==300){say(n?"⚠ 天降裁決":"⚠ 震地波",boss.x,boss.y-110,60);boss.aim=live().filter(c=>c.team==0).map(c=>[c.x,c.y-36])}
+  if(t>300&&t<390&&t%15==0){if(n)for(const[x,y]of boss.aim)mark(x,y,40,"#c040ff");else mark(boss.x,boss.y-36,170,"#ff3060")}
+  if(t==390){if(n)for(const[x,y]of boss.aim)blast(x,y,80,16,"#c040ff",1);else blast(boss.x,boss.y-36,170,18,"#ff3060",1)}}};
+const res0=menus.storyResult.bind(menus);
+const panel=(title,html,btns)=>menus.show(title,html,btns,{cls:"list"});
+const daily=()=>{const day=new Date().toLocaleDateString("sv");let h=[...day].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);const r=n=>{h=h*1103515245+12345>>>0;return(h>>>16)%n};
+ const mine=r(8),foe=r(CHARS.length),st=r(STAGES.length);LEVEL_DATA[TOTAL]=["每日挑戰",st,2,foe+":1.8:1.15:2",[],2,day];const old=storyChar,at=storyAt;storyChar=mine;game.startLevel(TOTAL);storyChar=old;storyAt=at;save();say(`今日：${CHARS[mine].name} 挑戰 ${CHARS[foe].name}`)};
+menus.storyResult=win=>{if(game.lv>=TOTAL){game.state="result";const day=LEVEL_DATA[TOTAL][6];if(win){PD.daily=day;got("daily");psave()}
+  return panel(win?"挑戰成功！":"挑戰失敗",`<small>${day} 每日挑戰</small>`,[["再挑戰",daily,"p"],["返回主選單",()=>menus.main()]])}
+ const i=game.lv;res0(win);if(!win)return;got("story");if(i%10==9)got("boss");
+ const row=ui.querySelector(".rows"),box=document.createElement("div");box.innerHTML="<small>選一項永久強化（僅闖關模式）</small><br>";
+ [["atk","攻擊 +8%"],["spd","速度 +5%"],["vamp","吸血 +4%"]].forEach(([k,n])=>{const b=document.createElement("button");b.textContent=`${n}（Lv ${PD[k]}/5）`;b.disabled=PD[k]>=5;b.onclick=()=>{PD[k]++;psave();if(PD[k]>=5)got("full");box.textContent="已強化："+n};box.append(b," ")});row.append(box)};
+const main0=menus.main.bind(menus);
+menus.main=m=>{main0(m);const col=ui.querySelector(".menu-col");if(!col)return;
+ const add=(s,f)=>{const b=document.createElement("button");b.textContent=s;b.onclick=f;col.append(b)};
+ add("每日挑戰"+(PD.daily==new Date().toLocaleDateString("sv")?" ✔":""),daily);
+ add(`成就 ${PD.ach.length}/${Object.keys(ACH).length}`,()=>panel("成就",Object.entries(ACH).map(([k,[n,d]])=>`<div>${PD.ach.includes(k)?"🏆":"🔒"} ${n}：<small>${d}</small></div>`).join("")+`<small>強化：攻擊 ${PD.atk}・速度 ${PD.spd}・吸血 ${PD.vamp}</small>`,[["返回",()=>menus.main(),"p"],["重置強化",()=>{PD.atk=PD.spd=PD.vamp=0;psave();menus.main()},"b"]]));
+ /* 闖關獨佔一列，其餘兩欄排列，避免超出外框 */
+ const grid=col.querySelector(".menu-grid"),q=k=>col.querySelector(`[data-act=${k}]`),[day,ach]=[...col.children].slice(-2);grid.append(...[q("select"),day,q("online"),ach,q("binds"),q("settings")].filter(Boolean))};
+
 Promise.all(loads).then(()=>{menus.main();const room=new URLSearchParams(location.search).get("room");if(room){history.replaceState(null,"",location.pathname);net.join(room)}requestAnimationFrame(loop)});
 globalThis.__test&&globalThis.__test(game,ATLAS,net,rend);
 })();
