@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>像素競技場</title>
-<link href="assets/icon.png" rel="apple-touch-icon" type="image/png">
 <style>
 :root{
   --bg0:#07060f;--bg1:#0c0a18;--bg2:#141022;
@@ -2672,7 +2671,7 @@ const CHARS=[
 {name:"刺客",col:"#ff6b7d",hp:95,spd:6,jump:13.5,weight:.85,w:30,h:68,n:[5,46,40,3,3,3,5,13],h_:[12,56,48,8,6,11,6,30],a:[7,48,56,4,3,3,9,18],spCd:100,info:"影襲（順移貼身）／突進亂舞"},
 {name:"機甲",col:"#ffb32c",hp:160,spd:2.7,jump:11,weight:1.4,w:46,h:80,n:[11,54,48,7,4,12,6,32],h_:[22,68,60,13,8,24,8,56],a:[13,56,66,8,2,10,10,34],spCd:150,info:"重型火箭／衝撞"}];
 const mk=(name,col,hp,spd,jump,weight,w,h,n,h_,a,spCd,info)=>({name,col,hp,spd,jump,weight,w,h,n,h_,a,spCd,info});
-CHARS.push(mk("弓箭手","#8dff6a",102,4.8,13,.85,30,70,[5,48,42,3,3,6,5,20],[15,66,50,9,6,14,7,36],[8,52,54,4,3,6,8,22],45,"羽箭／扇形箭"),
+CHARS.push(mk("弓箭手","#8dff6a",102,4.8,13,.85,30,70,[5,48,42,3,3,6,5,20],[15,66,50,9,6,14,7,36],[8,52,54,4,3,6,8,22],120,"羽箭／扇形箭"),
 mk("狂戰士","#ff7a3c",135,3.3,11.5,1.3,44,78,[11,66,58,6,4,11,7,30],[21,80,70,12,9,22,9,52],[13,66,70,8,3,9,10,32],115,"旋風躍斬／裂地爆"),
 mk("武僧","#ffe05c",105,5.2,13.5,.95,32,70,[6,46,44,3,3,4,5,15],[13,60,52,8,8,12,6,32],[8,50,56,5,4,5,9,20],90,"升龍拳／如來神掌"),
 mk("死靈法師","#4dffa0",100,3.6,12,.95,32,76,[8,64,54,5,4,9,6,26],[15,76,66,10,8,19,8,46],[10,60,62,6,3,8,9,28],80,"吸血打擊／追魂靈火"),
@@ -3415,7 +3414,8 @@ const net={role:null,ev:[],conns:[],rec:false,n:0,last:0,
   p.on("open",()=>{const c=this.up=p.connect("pixarena-tw3-"+code,{reliable:true});c.on("close",()=>this.leave("房間已關閉"));
    c.on("data",d=>{if(d.k=="lobby"){this.me=d.me;menus.lobby(d)}else if(d.k=="end")menus.result(d);else if(d.k=="no")this.leave("房間已滿或比賽進行中");else if(d.k=="s")this.apply(d)})})},
  lobby(){if(this.lastMode!=game.cfg.mode){this.lastMode=game.cfg.mode;game.slots.forEach(s=>s.ready=false)}
-  const view=me=>game.slots.map(s=>{const hide=s.n!=me&&(s.ctl=="NET"||s.n==0);return[hide?-1:s.id,s.ctl,s.side,hide?[-1,-1,-1]:s.trio.slice(),!!s.ready]});
+  const one=game.slots.slice(0,game.count()).every(s=>s.side==game.slots[0].side),team=s=>one?s.n%2:s.side,mate=(a,b)=>game.cfg.mode=="2 vs 2"&&b&&team(a)==team(b);
+  const view=me=>game.slots.map(s=>{const hide=s.n!=me&&(s.ctl=="NET"||s.n==0)&&!mate(s,game.slots[me]);return[hide?-1:s.id,s.ctl,s.side,hide?[-1,-1,-1]:s.trio.slice(),!!s.ready]});
   const d={k:"lobby",slots:view(0),mode:game.cfg.mode,stage:game.cfg.stage};d.slots.length=game.count();
   for(const c of this.conns)c.open&&c.send({...d,me:c.slot.n,slots:view(c.slot.n).slice(0,Math.max(d.slots.length,c.slot.n+1))});menus.lobby({...d,me:0})},
  choose(s,i,j){if(s.ready)return;if(game.cfg.mode=="3v3")s.trio[j]=i;else s.id=i},
