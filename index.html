@@ -3268,13 +3268,13 @@ class Game{
 
 class UIManager{
  show(title,html,buttons,o={}){save();const same=ui.dataset.t==title,idx=same?Array.from(ui.querySelectorAll("button")).indexOf(document.activeElement):-1;
-  ui.dataset.t=title;ui.className="in";
+  ui.dataset.t=title;const top=same?ui.scrollTop:0;ui.className=same?"":"in"; /* 同一畫面重繪不重播進場動畫 */
   ui.innerHTML=`<section class="shell ${o.cls||""}"><header class="shell-head"><h1>${title}</h1>${o.sub?`<p class="sub">${o.sub}</p>`:""}</header><div class="shell-body">${html}</div><div class="rows"></div><nav class="shell-nav"></nav></section>`;
   const rows=ui.querySelector(".rows"),nav=ui.querySelector("nav");
   for(const[label,value,obj,key,list,redraw]of o.rows||[]){const d=document.createElement("div");d.className="set";d.innerHTML=`<span>${label}</span><button aria-label="${label}上一個">◀</button><output>${value}</output><button aria-label="${label}下一個">▶</button>`;
    d.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{sfx.play(700,.05);obj[key]=list[(list.indexOf(obj[key])+(i?1:list.length-1))%list.length];redraw()});rows.append(d)}
   for(const[label,fn,kind]of buttons){const b=document.createElement("button");b.textContent=label;b.className=kind||"";b.onclick=()=>{sfx.play(600,.06);fn()};nav.append(b)}
-  const all=ui.querySelectorAll("button");(all[idx]||ui.querySelector(".p")||all[0])?.focus({preventScroll:true})}
+  const all=ui.querySelectorAll("button");(all[idx]||ui.querySelector(".p")||all[0])?.focus({preventScroll:true});ui.scrollTop=top}
  name(c){return c.replace(/Key|Digit|Arrow/,"").replace("Numpad","數字鍵")}
  help(){return TOUCH?"<small>搖桿左右移動、往下防禦，按「跳」跳躍（連按二段跳）；往斜下推可閃避。右下按鈕出招與跳躍。訓練模式可在暫停中切換木樁模式。</small>":keys.map((k,n)=>`<small>鍵盤 ${n+1}：${ACTS.map((a,i)=>ZH[i]+" "+this.name(k[i])).join("、")}</small>`).join("")+"<small>Esc / P 暫停。連跳二段；防禦＋方向＝閃避；長按重擊蓄力。訓練場可無限練習並切換木樁模式。</small>"}
  main(msg=""){game.endStory();clearTimeout(menus._vsT);game.state="menu";game.chars=[];
@@ -3304,7 +3304,7 @@ class UIManager{
   if(!h)net.view="pick";const leave=["離開房間",()=>net.leave(),"d"];
   if(net.view=="invite"){let qr="<small>把遊戲放到網站上開啟，才會出現掃碼加入的 QR code。</small>";if(location.protocol.startsWith("http")){const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"?room="+net.code);q.make();qr=`<figure class="qr">${q.createSvgTag(4,8)}<figcaption>掃碼加入</figcaption></figure>`}
    const humans=d.slots.filter(x=>x[1]!="CPU").length;
-   return this.show("邀請朋友",`<div class="join"><div class="code">${net.code}</div>${qr}</div><small>目前 ${humans} 位玩家在房間裡</small>`,[["去選角 ▶",()=>{net.view="pick";re()},"p"],["分享代碼",()=>navigator.share?navigator.share({text:"像素競技場房間代碼："+net.code}).catch(()=>{}):navigator.clipboard?.writeText(net.code)],leave],{cls:"wide"})}
+   return this.show("邀請朋友",`<div class="join"><div class="code">${net.code}</div>${qr}</div><small>目前 ${humans} 位玩家在房間裡</small>`,[["去選角 ▶",()=>{net.view="pick";re()},"p"],["複製邀請連結",()=>net.copyLink(),"p"],["分享代碼",()=>navigator.share?navigator.share({text:"像素競技場房間代碼："+net.code}).catch(()=>{}):navigator.clipboard?.writeText(net.code)],leave],{cls:"wide"})}
   if(net.view=="set"){const row=(l,k,list,text)=>[l,text,c,k,list,()=>net.lobby()];
    return this.show("比賽設定","",[["完成",()=>{net.view="pick";re()},"p"]],{rows:[row("場地","stage",[0,1,2,3,4],STAGES[c.stage].name),row("電腦難度","level",[0,1,2],LEVELS[c.level]),row("命數","lives",[1,2,3,5],c.lives),row("時間","mins",[1,2,3,5],c.mins+" 分"),row("傷害倍率","dmg",[.5,1,1.5,2],c.dmg+" 倍")]})}
   if(net.sel==null||net.sel>=n||!h||(net.sel&&d.slots[net.sel][1]!="CPU"))net.sel=h?0:d.me;
@@ -3313,7 +3313,7 @@ class UIManager{
   const slots=d.slots.map((x,i)=>{const id=pid(x,i==P?k:0);const art=id<0?`<div style="font-size:2.4em">？</div><b>選角中</b>`:`<canvas width="200" height="150" data-c="${id}" data-f="${i%2?-1:1}"></canvas><b>${CHARS[id].name}</b>`;return`<div class="slot ${i==P?"on":""}" data-n="${i}" style="border-color:${COLORS[i]}"><b style="color:${COLORS[i]}">${i+1}P・${i==d.me?"你":x[1]=="CPU"?"電腦":"朋友"}</b>${art}${x[1]!="CPU"?`<small>${x[4]?"✔ 已準備":"未準備"}</small>`:""}${relay?`<div class="trio">${x[3].map((t,j)=>`<button data-k="${i},${j}" class="${i==P&&j==k?"sel":""}">${j+1} ${t<0?"？":CHARS[t].name}</button>`).join("")}</div>`:""}${d.mode=="2 vs 2"?`<div class="trio"><button data-t="${i}" ${mine(i)?"":"disabled"}>${"紅藍"[x[2]]}隊</button></div>`:""}</div>`}).join("");
   const roster=CHARS.map((o,i)=>`<button data-h="${i}" class="${i==cur?"sel":i==8&&!unlocked()?"lock":""}"><canvas width="100" height="90" data-c="${i}" data-f="1"></canvas>${i==8&&!unlocked()?"🔒 "+cleared+"/"+TOTAL:o.name}</button>`).map((h,k,a)=>a[k<8?k:k<a.length-1?k+1:8]).join("");
   this.show("選擇角色",`<div class="tabs">${tabs}</div><div class="slots">${slots}</div><small>房間 ${net.code}・${STAGES[d.stage].name}${h?"":"・全員準備後由房主開始"}</small><div class="roster">${roster}</div><div class="info"><b>${CHARS[cur].name}</b>　${INTRO[cur]}<br>生命 ${CHARS[cur].hp}・速度 ${CHARS[cur].spd}・技能 ${CHARS[cur].info}</div>`,
-  [[d.slots[d.me][4]?"取消準備":"準備 ✔",()=>net.ready(),d.slots[d.me][4]?"":"p"],...(h?[["邀請 / QR",()=>{net.view="invite";re()}],["比賽設定",()=>{net.view="set";re()}],[net.allReady()?"開始對戰 ▶":"等待全員準備",()=>net.begin(),net.allReady()?"p":"b"]]:[]),leave],{cls:"pick"});
+  [...(h?[["複製邀請連結",()=>net.copyLink()]]:[]),[d.slots[d.me][4]?"取消準備":"準備 ✔",()=>net.ready(),d.slots[d.me][4]?"":"p"],...(h?[["邀請 / QR",()=>{net.view="invite";re()}],["比賽設定",()=>{net.view="set";re()}],[net.allReady()?"開始對戰 ▶":"等待全員準備",()=>net.begin(),net.allReady()?"p":"b"]]:[]),leave],{cls:"pick"});
   const all=(q,f)=>ui.querySelectorAll(q).forEach(f),on=(q,f)=>all(q,e=>e.onclick=ev=>{ev.stopPropagation();sfx.play(700,.05);f(e.dataset)});
   all("canvas[data-c]",e=>{const i=+e.dataset.c,f=idleOf(i);rend.sprite(e.getContext("2d"),i,f,e.width/2,e.height-4,+e.dataset.f,(e.height-8)/frameOf(i,f)[3])});
   on("[data-m]",x=>{c.mode=x.m;net.k=0;net.lobby()});on("[data-n]",x=>{if(h&&mine(+x.n)){net.sel=+x.n;net.k=0;re()}});
@@ -3421,6 +3421,10 @@ const net={role:null,ev:[],conns:[],rec:false,n:0,last:0,
  choose(s,i,j){if(s.ready)return;if(game.cfg.mode=="3v3")s.trio[j]=i;else s.id=i},
  pick(i,relay){const j=this.k|0;if(relay&&j<2)this.k=j+1;if(this.role=="guest"){this.up.send({k:"pick",i,j});if(relay)menus.lobby(this.data)}else{this.choose(game.slots[this.sel],i,j);this.lobby()}},
  team(n){if(this.role=="guest")this.up.send({k:"team"});else{if(!game.slots[n].ready)game.slots[n].side^=1;this.lobby()}},
+ copyLink(){const url=location.origin+location.pathname+"?room="+this.code,done=t=>{for(const b of ui.querySelectorAll("button"))if(b.textContent=="複製邀請連結"){b.textContent=t;setTimeout(()=>b.textContent="複製邀請連結",1800)}};
+  if(!location.protocol.startsWith("http"))return done("需放到網站上才有連結");
+  const old=()=>{const t=document.createElement("textarea");t.value=url;t.style.cssText="position:fixed;opacity:0";document.body.append(t);t.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}t.remove();ok?done("已複製 ✔"):window.prompt("請長按或選取後複製：",url)};
+  navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(url).then(()=>done("已複製 ✔"),old):old()},
  ready(){if(this.role=="guest")this.up.send({k:"ready"});else{game.slots[0].ready=!game.slots[0].ready;this.lobby()}},
  allReady(){return!!game.slots[0].ready&&this.conns.every(c=>c.slot.ready)},
  begin(){if(!this.allReady())return;game.slots.forEach(s=>s.ready=false);const max=Math.max(1,...this.conns.map(c=>c.slot.n+1));if(max>2&&(game.cfg.mode=="1 vs 1"||game.cfg.mode=="3v3"))game.cfg.mode="Free-for-all";game.cfg.players=Math.max(max,game.cfg.players);game.start()},
